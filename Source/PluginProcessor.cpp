@@ -7,7 +7,7 @@
 namespace
 {
     // Semitone offsets from the root for each scale, in the same order as
-    // PetalGrainsProcessor::getScaleNames(). An empty list means "no
+    // PetalSketchProcessor::getScaleNames(). An empty list means "no
     // quantisation" (chromatic).
     const std::vector<std::vector<int>>& scaleIntervals()
     {
@@ -33,7 +33,7 @@ namespace
 }
 
 //==============================================================================
-const juce::StringArray& PetalGrainsProcessor::getScaleNames()
+const juce::StringArray& PetalSketchProcessor::getScaleNames()
 {
     static const juce::StringArray names {
         "Major", "Natural Minor", "Major Pentatonic", "Minor Pentatonic",
@@ -42,7 +42,7 @@ const juce::StringArray& PetalGrainsProcessor::getScaleNames()
     return names;
 }
 
-const juce::StringArray& PetalGrainsProcessor::getKeyNames()
+const juce::StringArray& PetalSketchProcessor::getKeyNames()
 {
     static const juce::StringArray names {
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
@@ -52,46 +52,36 @@ const juce::StringArray& PetalGrainsProcessor::getKeyNames()
 
 //==============================================================================
 juce::AudioProcessorValueTreeState::ParameterLayout
-PetalGrainsProcessor::createParameterLayout()
+PetalSketchProcessor::createParameterLayout()
 {
     using namespace juce;
     AudioProcessorValueTreeState::ParameterLayout layout;
 
-    layout.add (std::make_unique<AudioParameterBool>  ("play", "Drone (always play)", false));
-    layout.add (std::make_unique<AudioParameterFloat> ("density", "Density (grains/sec)",
-                    NormalisableRange<float> (0.5f, 80.0f, 0.1f, 0.35f), 8.0f));
-    layout.add (std::make_unique<AudioParameterFloat> ("grainSize", "Grain Size (ms)",
-                    NormalisableRange<float> (10.0f, 2000.0f, 1.0f, 0.35f), 380.0f));
-    layout.add (std::make_unique<AudioParameterFloat> ("position", "Position",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
-    layout.add (std::make_unique<AudioParameterFloat> ("posRandom", "Position Random",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.5f));
+    // Vine-style simple set: randomise the combination, shape the sound.
+    layout.add (std::make_unique<AudioParameterFloat> ("mutate", "Mutate (start random)",
+                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.35f));
+    layout.add (std::make_unique<AudioParameterInt>   ("bloom", "Bloom (layers per note)",
+                    1, 4, 2));
+    layout.add (std::make_unique<AudioParameterFloat> ("spread", "Spread (pan random)",
+                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.7f));
+    layout.add (std::make_unique<AudioParameterFloat> ("color", "Color (saturation)",
+                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.15f));
+    layout.add (std::make_unique<AudioParameterFloat> ("attack", "Attack (s)",
+                    NormalisableRange<float> (0.001f, 2.0f, 0.001f, 0.35f), 0.01f));
+    layout.add (std::make_unique<AudioParameterFloat> ("tail", "Tail (release + reverb, s)",
+                    NormalisableRange<float> (0.05f, 5.0f, 0.01f, 0.4f), 1.2f));
     layout.add (std::make_unique<AudioParameterFloat> ("pitch", "Pitch (semitones)",
                     NormalisableRange<float> (-12.0f, 12.0f, 0.01f), 0.0f));
     layout.add (std::make_unique<AudioParameterFloat> ("pitchRandom", "Pitch Random (semitones)",
-                    NormalisableRange<float> (0.0f, 12.0f, 0.01f), 7.0f));
-    layout.add (std::make_unique<AudioParameterFloat> ("sizeRandom", "Size Random",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.4f));
-    layout.add (std::make_unique<AudioParameterFloat> ("panRandom", "Pan Random",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.85f));
+                    NormalisableRange<float> (0.0f, 12.0f, 0.01f), 0.0f));
     layout.add (std::make_unique<AudioParameterFloat> ("reverseProb", "Reverse Probability",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.15f));
+                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
     layout.add (std::make_unique<AudioParameterFloat> ("gain", "Output Gain (dB)",
                     NormalisableRange<float> (-24.0f, 6.0f, 0.1f), -6.0f));
-    layout.add (std::make_unique<AudioParameterFloat> ("reverbMix", "Reverb Mix",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.45f));
-    layout.add (std::make_unique<AudioParameterFloat> ("reverbSize", "Reverb Size",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.6f));
 
-    layout.add (std::make_unique<AudioParameterFloat> ("attack", "Attack (s)",
-                    NormalisableRange<float> (0.001f, 2.0f, 0.001f, 0.35f), 0.35f));
-    layout.add (std::make_unique<AudioParameterFloat> ("tail", "Tail (s)",
-                    NormalisableRange<float> (0.0f, 5.0f, 0.01f), 2.5f));
-    layout.add (std::make_unique<AudioParameterFloat> ("color", "Color (saturation)",
-                    NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.15f));
+    layout.add (std::make_unique<AudioParameterBool>   ("loop", "Loop while held", false));
     layout.add (std::make_unique<AudioParameterBool>   ("sprout", "Sprout (random FX per note)", false));
     layout.add (std::make_unique<AudioParameterBool>   ("keepPitch", "Keep Original Pitch", false));
-    layout.add (std::make_unique<AudioParameterBool>   ("phrase", "Auto Phrase (melodic random walk)", true));
     layout.add (std::make_unique<AudioParameterBool>   ("quantize", "Quantise to Key", true));
     layout.add (std::make_unique<AudioParameterChoice> ("rootKey", "Key (target)",
                     getKeyNames(), 0));
@@ -104,20 +94,19 @@ PetalGrainsProcessor::createParameterLayout()
 }
 
 //==============================================================================
-PetalGrainsProcessor::PetalGrainsProcessor()
+PetalSketchProcessor::PetalSketchProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "Parameters", createParameterLayout())
 {
     formatManager.registerBasicFormats();
-    heldNotes.fill (0.0f);
     for (auto& p : recentPositions)
         p.store (-1.0f);
 }
 
-PetalGrainsProcessor::~PetalGrainsProcessor() = default;
+PetalSketchProcessor::~PetalSketchProcessor() = default;
 
 //==============================================================================
-bool PetalGrainsProcessor::loadFile (const juce::File& file)
+bool PetalSketchProcessor::loadFile (const juce::File& file)
 {
     std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
     if (reader == nullptr)
@@ -149,21 +138,21 @@ bool PetalGrainsProcessor::loadFile (const juce::File& file)
     return true;
 }
 
-void PetalGrainsProcessor::clearSamples()
+void PetalSketchProcessor::clearSamples()
 {
     {
         const std::lock_guard<std::mutex> lock (sampleMutex);
         samplePool.clear();
         loadedFileName.clear();
         numSamplesInPool.store (0);
-        for (auto& grain : grains)
-            grain.active = false;
+        for (auto& voice : voices)
+            voice.active = false;
     }
     sampleLoaded.store (false);
     sendChangeMessage();
 }
 
-void PetalGrainsProcessor::getWaveformPeaks (std::vector<float>& peaks, int numPeaks) const
+void PetalSketchProcessor::getWaveformPeaks (std::vector<float>& peaks, int numPeaks) const
 {
     peaks.assign ((size_t) numPeaks, 0.0f);
     const std::lock_guard<std::mutex> lock (sampleMutex);
@@ -190,7 +179,7 @@ void PetalGrainsProcessor::getWaveformPeaks (std::vector<float>& peaks, int numP
     }
 }
 
-std::vector<float> PetalGrainsProcessor::getRecentGrainPositions() const
+std::vector<float> PetalSketchProcessor::getRecentTriggerPositions() const
 {
     std::vector<float> result;
     for (const auto& p : recentPositions)
@@ -203,7 +192,7 @@ std::vector<float> PetalGrainsProcessor::getRecentGrainPositions() const
 }
 
 //==============================================================================
-float PetalGrainsProcessor::quantisePitch (float semitoneShift) const
+float PetalSketchProcessor::quantisePitch (float semitoneShift) const
 {
     if (param (apvts, "quantize") < 0.5f)
         return semitoneShift;
@@ -216,7 +205,7 @@ float PetalGrainsProcessor::quantisePitch (float semitoneShift) const
     const int targetRoot = (int) param (apvts, "rootKey");
     const int sourceRoot = (int) param (apvts, "sourceRoot");
 
-    // Pitch class the grain would land on, then snap it to the nearest note
+    // Pitch class the voice would land on, then snap it to the nearest note
     // of the target key/scale (searching a little over an octave each way).
     const float desired = (float) sourceRoot + semitoneShift;
     float best = desired;
@@ -237,288 +226,253 @@ float PetalGrainsProcessor::quantisePitch (float semitoneShift) const
     return best - (float) sourceRoot;
 }
 
-float PetalGrainsProcessor::readSample (int sampleIndex, int channel, double position) const
+float PetalSketchProcessor::readSample (int sampleIndex, int channel, double position) const
 {
     if (sampleIndex < 0 || sampleIndex >= (int) samplePool.size())
         return 0.0f;
     const auto& sampleBuffer = samplePool[(size_t) sampleIndex].buffer;
     const int length = sampleBuffer.getNumSamples();
-    if (length == 0)
+    if (length == 0 || position < 0.0 || position >= (double) length)
         return 0.0f;
 
-    // Wrap around the file so grains can run past either end.
-    double wrapped = std::fmod (position, (double) length);
-    if (wrapped < 0.0)
-        wrapped += (double) length;
-
-    const int index0 = (int) wrapped;
-    const int index1 = (index0 + 1) % length;
-    const float frac = (float) (wrapped - (double) index0);
+    const int index0 = (int) position;
+    const int index1 = juce::jmin (index0 + 1, length - 1);
+    const float frac = (float) (position - (double) index0);
 
     const int ch = juce::jmin (channel, sampleBuffer.getNumChannels() - 1);
     const auto* data = sampleBuffer.getReadPointer (ch);
     return data[index0] + frac * (data[index1] - data[index0]);
 }
 
-void PetalGrainsProcessor::spawnGrain (float midiTransposeSemitones, float velocity)
+//==============================================================================
+void PetalSketchProcessor::noteOn (int note, float velocity)
 {
-    Grain* slot = nullptr;
-    for (auto& grain : grains)
-        if (! grain.active) { slot = &grain; break; }
-    if (slot == nullptr)
-        return;
-
     if (samplePool.empty())
         return;
-    const int sampleIndex = random.nextInt ((int) samplePool.size());
-    const auto& poolSample = samplePool[(size_t) sampleIndex];
-    const int length = poolSample.buffer.getNumSamples();
-    if (length == 0)
-        return;
 
-    auto rand01 = [this] { return random.nextFloat(); };
-    auto randBipolar = [this] { return random.nextFloat() * 2.0f - 1.0f; };
+    const int layers = juce::jlimit (1, 4, (int) param (apvts, "bloom"));
+    const float mutate = param (apvts, "mutate");
+    const float spread = param (apvts, "spread");
+    const bool loop = param (apvts, "loop") > 0.5f;
+    const bool sprout = param (apvts, "sprout") > 0.5f;
 
-    // Position: centre + random spread over the file.
-    const float centre = param (apvts, "position");
-    const float spread = param (apvts, "posRandom");
-    float posNorm = centre + randBipolar() * spread * 0.5f;
-    posNorm -= std::floor (posNorm); // wrap into 0..1
+    // Sprout: every note gets a fresh random FX combination.
+    sproutReverbOffset.store (sprout ? (random.nextFloat() * 2.0f - 1.0f) * 0.3f : 0.0f);
+    const float sproutSpread = sprout ? 0.3f + random.nextFloat() * 1.2f : 1.0f;
 
-    // Pitch: base + random, then quantised to the key.
-    // Auto Phrase: a gentle random walk through the scale degrees, in the
-    // spirit of phritz-style floating botanica phrases - mostly stepwise,
-    // occasionally leaping an octave, so grains overlap into a melody.
-    float phraseOffset = 0.0f;
-    if (param (apvts, "phrase") > 0.5f)
+    // Pick distinct samples for the layers when the pool is big enough, so
+    // a note really is a combination of different samples.
+    std::array<int, 4> picks {};
+    for (int layer = 0; layer < layers; ++layer)
     {
-        const auto scaleIndex = (int) param (apvts, "scale");
-        const auto& intervals = scaleIntervals()[(size_t) juce::jlimit (
-            0, (int) scaleIntervals().size() - 1, scaleIndex)];
-        if (! intervals.empty())
+        int pick = random.nextInt ((int) samplePool.size());
+        for (int tries = 0; tries < 8 && (int) samplePool.size() > layers; ++tries)
         {
-            if (rand01() < 0.55f)
-            {
-                const int step = random.nextInt (5) - 2; // -2..+2 degrees
-                phraseDegree += step;
-                while (phraseDegree >= (int) intervals.size())
-                { phraseDegree -= (int) intervals.size(); ++phraseOctave; }
-                while (phraseDegree < 0)
-                { phraseDegree += (int) intervals.size(); --phraseOctave; }
-                phraseOctave = juce::jlimit (-1, 1, phraseOctave);
-            }
-            phraseOffset = (float) (intervals[(size_t) phraseDegree] + phraseOctave * 12);
+            bool duplicate = false;
+            for (int i = 0; i < layer; ++i)
+                duplicate = duplicate || picks[(size_t) i] == pick;
+            if (! duplicate)
+                break;
+            pick = random.nextInt ((int) samplePool.size());
         }
+        picks[(size_t) layer] = pick;
     }
 
-    const float pitchRandom = param (apvts, "pitchRandom");
-    float semitones = param (apvts, "pitch") + midiTransposeSemitones + phraseOffset
-                    + randBipolar() * pitchRandom * (param (apvts, "phrase") > 0.5f ? 0.35f : 1.0f);
-    if (param (apvts, "keepPitch") > 0.5f)
-        semitones = 0.0f;
-    else
-        semitones = quantisePitch (semitones);
-    const double ratio = std::pow (2.0, (double) semitones / 12.0);
+    for (int layer = 0; layer < layers; ++layer)
+    {
+        Voice* slot = nullptr;
+        for (auto& voice : voices)
+            if (! voice.active) { slot = &voice; break; }
+        if (slot == nullptr)
+        {
+            // Steal the quietest releasing voice, else the first voice.
+            slot = &voices[0];
+            for (auto& voice : voices)
+                if (voice.releasing && voice.releaseGain < slot->releaseGain)
+                    slot = &voice;
+        }
 
-    // Length: base size randomised by up to x2 / x0.5.
-    const float sizeMs = param (apvts, "grainSize");
-    const float sizeRandom = param (apvts, "sizeRandom");
-    const double sizeFactor = std::pow (2.0, (double) (randBipolar() * sizeRandom));
-    const int grainLength = juce::jmax (64,
-        (int) (sizeMs * 0.001 * sizeFactor * currentSampleRate));
+        const int sampleIndex = picks[(size_t) layer];
+        const auto& poolSample = samplePool[(size_t) sampleIndex];
+        const int length = poolSample.buffer.getNumSamples();
+        if (length == 0)
+            continue;
 
-    // Pan: equal-power.
-    const float pan = juce::jlimit (-1.0f, 1.0f,
-                        randBipolar() * param (apvts, "panRandom") * sproutPanScale.load());
-    const float panAngle = (pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
+        const bool reverse = random.nextFloat() < param (apvts, "reverseProb");
 
-    const bool reverse = rand01() < param (apvts, "reverseProb");
+        // Mutate: random start point, up to `mutate` of the way through
+        // the file (from the end when reversed).
+        const float startNorm = mutate * random.nextFloat() * 0.95f;
+        const double startPos = reverse ? (1.0 - (double) startNorm) * (double) (length - 1)
+                                        : (double) startNorm * (double) length;
 
-    slot->active = true;
-    slot->position = (double) posNorm * (double) length;
-    slot->sampleIndex = sampleIndex;
-    slot->increment = ratio * (poolSample.sourceRate / currentSampleRate) * (reverse ? -1.0 : 1.0);
-    slot->length = grainLength;
-    slot->age = 0;
-    // Normalise roughly by density so dense clouds don't clip.
-    const float densityNorm = 1.0f / std::sqrt (juce::jmax (1.0f, param (apvts, "density") * 0.25f));
-    slot->gainL = std::cos (panAngle) * velocity * densityNorm;
-    slot->gainR = std::sin (panAngle) * velocity * densityNorm;
+        // Pitch: MIDI note (relative to middle C) + base + random,
+        // quantised to the key unless Keep Pitch is on.
+        float semitones = (float) (note - 60) + param (apvts, "pitch")
+                        + (random.nextFloat() * 2.0f - 1.0f) * param (apvts, "pitchRandom");
+        semitones = param (apvts, "keepPitch") > 0.5f ? 0.0f : quantisePitch (semitones);
+        const double ratio = std::pow (2.0, (double) semitones / 12.0);
 
-    const int idx = recentPositionIndex.fetch_add (1) % numRecentPositions;
-    recentPositions[(size_t) idx].store (posNorm);
+        // Pan: equal-power, randomised by Spread.
+        const float pan = juce::jlimit (-1.0f, 1.0f,
+                            (random.nextFloat() * 2.0f - 1.0f) * spread * sproutSpread);
+        const float panAngle = (pan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
+
+        // Normalise by layer count so stacked samples don't clip.
+        const float layerNorm = 1.0f / std::sqrt ((float) layers);
+
+        slot->active = true;
+        slot->releasing = false;
+        slot->loop = loop;
+        slot->reverse = reverse;
+        slot->note = note;
+        slot->sampleIndex = sampleIndex;
+        slot->position = startPos;
+        slot->increment = ratio * (poolSample.sourceRate / currentSampleRate)
+                        * (reverse ? -1.0 : 1.0);
+        slot->velocity = velocity;
+        slot->envGain = 0.0f;
+        slot->releaseGain = 1.0f;
+        slot->gainL = std::cos (panAngle) * layerNorm;
+        slot->gainR = std::sin (panAngle) * layerNorm;
+        slot->colorAmount = sprout ? random.nextFloat() : param (apvts, "color");
+
+        const int idx = recentPositionIndex.fetch_add (1) % numRecentPositions;
+        recentPositions[(size_t) idx].store (reverse ? 1.0f - startNorm : startNorm);
+    }
+}
+
+void PetalSketchProcessor::noteOff (int note)
+{
+    for (auto& voice : voices)
+        if (voice.active && voice.note == note)
+            voice.releasing = true;
 }
 
 //==============================================================================
-void PetalGrainsProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void PetalSketchProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
-    for (auto& grain : grains)
-        grain.active = false;
-    samplesUntilNextGrain = 0.0;
+    for (auto& voice : voices)
+        voice.active = false;
 
     juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock, 2 };
     reverb.prepare (spec);
     reverb.reset();
 }
 
-void PetalGrainsProcessor::releaseResources() {}
+void PetalSketchProcessor::releaseResources() {}
 
-bool PetalGrainsProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool PetalSketchProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
         || layouts.getMainOutputChannelSet() == juce::AudioChannelSet::mono();
 }
 
-void PetalGrainsProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+void PetalSketchProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                          juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     keyboardState.processNextMidiBuffer (midiMessages, 0, buffer.getNumSamples(), true);
 
-    // Track held MIDI notes. While notes are held they drive the cloud
-    // (transposed relative to middle C); otherwise the Play switch does.
-    for (const auto metadata : midiMessages)
-    {
-        const auto msg = metadata.getMessage();
-        if (msg.isNoteOn())
-        {
-            if (heldNotes[(size_t) msg.getNoteNumber()] == 0.0f)
-                ++numHeldNotes;
-            heldNotes[(size_t) msg.getNoteNumber()] = msg.getFloatVelocity();
-            lastTranspose = (float) (msg.getNoteNumber() - 60);
-            lastVelocity = msg.getFloatVelocity();
-            if (param (apvts, "sprout") > 0.5f)
-            {
-                sproutReverbOffset.store ((random.nextFloat() * 2.0f - 1.0f) * 0.35f);
-                sproutPanScale.store (0.3f + random.nextFloat() * 1.2f);
-            }
-            else
-            {
-                sproutReverbOffset.store (0.0f);
-                sproutPanScale.store (1.0f);
-            }
-        }
-        else if (msg.isNoteOff())
-        {
-            if (heldNotes[(size_t) msg.getNoteNumber()] != 0.0f)
-                --numHeldNotes;
-            heldNotes[(size_t) msg.getNoteNumber()] = 0.0f;
-        }
-        else if (msg.isAllNotesOff() || msg.isAllSoundOff())
-        {
-            heldNotes.fill (0.0f);
-            numHeldNotes = 0;
-        }
-    }
-
     std::unique_lock<std::mutex> lock (sampleMutex, std::try_to_lock);
     if (! lock.owns_lock() || samplePool.empty())
         return;
 
-    const int numSamples = buffer.getNumSamples();
-    const bool playSwitch = param (apvts, "play") > 0.5f;
-    const float density = juce::jmax (0.1f, param (apvts, "density"));
-    const double samplesPerGrain = currentSampleRate / (double) density;
+    // MIDI is handled at block start (sample-accurate timing is not needed
+    // for this kind of randomised sampler).
+    for (const auto metadata : midiMessages)
+    {
+        const auto msg = metadata.getMessage();
+        if (msg.isNoteOn())
+            noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
+        else if (msg.isNoteOff())
+            noteOff (msg.getNoteNumber());
+        else if (msg.isAllNotesOff() || msg.isAllSoundOff())
+            for (auto& voice : voices)
+                voice.releasing = true;
+    }
 
+    const int numSamples = buffer.getNumSamples();
     auto* outL = buffer.getWritePointer (0);
     auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : outL;
 
+    const float attackCoeff = 1.0f - std::exp (-1.0f / (param (apvts, "attack")
+                                                         * (float) currentSampleRate));
+    const float tailSeconds = juce::jmax (0.05f, param (apvts, "tail"));
+    const float releaseCoeff = 1.0f - std::exp (-1.0f / (tailSeconds * 0.35f
+                                                          * (float) currentSampleRate));
+
     for (int i = 0; i < numSamples; ++i)
     {
-        // Spawn grains on schedule. After the last note is released the
-        // cloud keeps going for the Tail time, fading out.
-        const bool active = playSwitch || numHeldNotes > 0;
-        if (active)
-            tailSamplesRemaining = (double) param (apvts, "tail") * currentSampleRate;
-        const bool inTail = ! active && tailSamplesRemaining > 0.0;
-        if (inTail)
-            tailSamplesRemaining -= 1.0;
+        float left = 0.0f, right = 0.0f;
 
-        if (active || inTail)
+        for (auto& voice : voices)
         {
-            samplesUntilNextGrain -= 1.0;
-            while (samplesUntilNextGrain <= 0.0)
+            if (! voice.active)
+                continue;
+
+            const int length = samplePool[(size_t) voice.sampleIndex].buffer.getNumSamples();
+
+            // End of sample: loop (with a tiny crossfade-free wrap) or stop.
+            if (voice.position >= (double) length || voice.position < 0.0)
             {
-                samplesUntilNextGrain += samplesPerGrain;
-                if (numHeldNotes > 0)
+                if (voice.loop && ! voice.releasing)
                 {
-                    // Pick a random held note for this grain.
-                    int pick = random.nextInt (numHeldNotes);
-                    for (int n = 0; n < 128; ++n)
-                        if (heldNotes[(size_t) n] > 0.0f && pick-- == 0)
-                        {
-                            spawnGrain ((float) (n - 60), heldNotes[(size_t) n]);
-                            break;
-                        }
-                }
-                else if (inTail)
-                {
-                    const double tailTotal = juce::jmax (1.0,
-                        (double) param (apvts, "tail") * currentSampleRate);
-                    spawnGrain (lastTranspose,
-                                lastVelocity * (float) (tailSamplesRemaining / tailTotal));
+                    voice.position = voice.reverse ? (double) (length - 1) : 0.0;
                 }
                 else
                 {
-                    spawnGrain (0.0f, 0.9f);
+                    voice.active = false;
+                    continue;
                 }
             }
+
+            voice.envGain += attackCoeff * (1.0f - voice.envGain);
+            if (voice.releasing)
+            {
+                voice.releaseGain += releaseCoeff * (0.0f - voice.releaseGain);
+                if (voice.releaseGain < 0.001f)
+                {
+                    voice.active = false;
+                    continue;
+                }
+            }
+
+            float sampleL = readSample (voice.sampleIndex, 0, voice.position);
+            float sampleR = readSample (voice.sampleIndex, 1, voice.position);
+
+            // Color: gentle per-voice saturation.
+            if (voice.colorAmount > 0.001f)
+            {
+                const float drive = 1.0f + voice.colorAmount * 4.0f;
+                const float makeup = 0.85f / std::tanh (drive * 0.6f);
+                sampleL = std::tanh (sampleL * drive * 0.6f) * makeup;
+                sampleR = std::tanh (sampleR * drive * 0.6f) * makeup;
+            }
+
+            const float gain = voice.envGain * voice.releaseGain * voice.velocity;
+            left  += sampleL * gain * voice.gainL;
+            right += sampleR * gain * voice.gainR;
+
+            voice.position += voice.increment;
         }
 
-        float left = 0.0f, right = 0.0f;
-        for (auto& grain : grains)
-        {
-            if (! grain.active)
-                continue;
-
-            // Hann window over the grain's life.
-            const float phase = (float) grain.age / (float) grain.length;
-            const float window = 0.5f - 0.5f * std::cos (phase * juce::MathConstants<float>::twoPi);
-
-            left  += readSample (grain.sampleIndex, 0, grain.position) * window * grain.gainL;
-            right += readSample (grain.sampleIndex, 1, grain.position) * window * grain.gainR;
-
-            grain.position += grain.increment;
-            if (++grain.age >= grain.length)
-                grain.active = false;
-        }
-
-        // Attack / release smoothing of the whole cloud.
-        const float target = (active || inTail) ? 1.0f : 0.0f;
-        const float timeConstant = target > envelopeGain
-            ? param (apvts, "attack")
-            : juce::jmax (0.05f, param (apvts, "tail") * 0.5f);
-        const float coeff = 1.0f - std::exp (-1.0f / (timeConstant * (float) currentSampleRate));
-        envelopeGain += coeff * (target - envelopeGain);
-
-        outL[i] = left * envelopeGain;
-        outR[i] = right * envelopeGain;
+        outL[i] = left;
+        outR[i] = right;
     }
 
     lock.unlock();
 
-    // Output gain, colour (soft saturation) + reverb.
     buffer.applyGain (juce::Decibels::decibelsToGain (param (apvts, "gain")));
 
-    const float color = param (apvts, "color");
-    if (color > 0.001f)
-    {
-        const float drive = 1.0f + color * 5.0f;
-        const float makeup = 1.0f / std::tanh (drive * 0.7f);
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        {
-            auto* data = buffer.getWritePointer (ch);
-            for (int i = 0; i < buffer.getNumSamples(); ++i)
-                data[i] = std::tanh (data[i] * drive) * makeup * 0.7f;
-        }
-    }
-
-    reverbParams.roomSize = param (apvts, "reverbSize");
+    // Tail also opens up the reverb: longer tail, wetter and bigger room.
+    const float tailNorm = juce::jlimit (0.0f, 1.0f, (tailSeconds - 0.05f) / 4.95f);
+    reverbParams.roomSize = 0.35f + tailNorm * 0.6f;
     reverbParams.damping = 0.5f;
     const float mix = juce::jlimit (0.0f, 1.0f,
-        param (apvts, "reverbMix") + sproutReverbOffset.load());
+        0.12f + tailNorm * 0.5f + sproutReverbOffset.load());
     reverbParams.wetLevel = mix * 0.6f;
     reverbParams.dryLevel = 1.0f - mix * 0.4f;
     reverbParams.width = 1.0f;
@@ -534,12 +488,12 @@ void PetalGrainsProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 }
 
 //==============================================================================
-juce::AudioProcessorEditor* PetalGrainsProcessor::createEditor()
+juce::AudioProcessorEditor* PetalSketchProcessor::createEditor()
 {
-    return new PetalGrainsEditor (*this);
+    return new PetalSketchEditor (*this);
 }
 
-void PetalGrainsProcessor::getStateInformation (juce::MemoryBlock& destData)
+void PetalSketchProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     juce::StringArray paths;
@@ -553,7 +507,7 @@ void PetalGrainsProcessor::getStateInformation (juce::MemoryBlock& destData)
         copyXmlToBinary (*xml, destData);
 }
 
-void PetalGrainsProcessor::setStateInformation (const void* data, int sizeInBytes)
+void PetalSketchProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
     {
@@ -577,5 +531,5 @@ void PetalGrainsProcessor::setStateInformation (const void* data, int sizeInByte
 //==============================================================================
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new PetalGrainsProcessor();
+    return new PetalSketchProcessor();
 }
