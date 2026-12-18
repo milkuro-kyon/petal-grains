@@ -1,67 +1,62 @@
-# Petal Grains — グラニュラーサンプラー VST3
+# Petal Sketch — ランダマイズ・サンプラー VST3
 
-WAVファイルを読み込み、MIDIノートで演奏するランダマイズ・グラニュラー
-サンプラーです。Dowfi「Vine」の方向性（サンプルプールから毎回ランダムに
-選ぶ、Mutate / Bloom / Spread / Tail / Sprout的な操作感、ミニマルなGUI）を
-参考にしつつ、phritzのような有機的で浮遊感のあるフレーズ（スケールを
-ゆっくり歩くグレインの重なり）とキー／スケール量子化を中心に据えています。
+複数のWAVファイルを読み込み、MIDIノートごとにプールからランダムに
+選んだサンプルを重ねて再生するサンプラーです。Dowfi「Vine」のような
+操作感（Mutate / Bloom / Spread / Color / Tail / Sprout）を目指し、
+グレイン要素はありません。同じMIDIパターンでも毎回違う組み合わせに
+なり、キー／スケール量子化で調性は崩れません。
 GUIは淡いピンク／ブルー／ミントのパステルカラーに丸みのあるノブと
-ピル型ボタンで、泡と雲の背景画像に合わせたkawaiiデザインです。
-JUCE製、VST3 + Standalone対応。GUI背景は泡と雲の淡いブルーの画像
-（`Assets/background.jpg`）です。
+ピル型ボタンで、泡と雲の背景画像（`Assets/background.jpg`）に合わせた
+kawaiiデザインです。JUCE製、VST3 + Standalone対応。
 
 ## 機能
 
-- **サンプルプール**: 「Add WAV...」ボタン、またはウィンドウへのドラッグ＆ドロップで
-  複数ファイルを追加できます（WAV / AIFF / FLAC / MP3 / OGG）。
-  グレインごとにプールからランダムに1つ選ばれるので、同じMIDIでも毎回違う
-  テクスチャになります。「Clear」でプールを空にできます。
+- **サンプルプール**: 「Add WAV...」ボタン、またはウィンドウへの
+  ドラッグ＆ドロップで複数ファイルを追加できます
+  （WAV / AIFF / FLAC / MP3 / OGG）。「Clear」でプールを空にできます。
   プロジェクト保存時にファイルパスも保存され、次回開いたときに自動で
   再読み込みされます。
-- **ランダマイズ**: グレインの位置・ピッチ・長さ・パンをランダム化。
-  それぞれランダムの幅をパラメータで調整できます。逆再生の確率も設定可能。
+- **組み合わせランダマイズ**: MIDIノート1つにつき `Bloom` の数だけ
+  ボイスが鳴り、各ボイスがプールからランダムに（プールが十分大きければ
+  重複なしで）サンプルを選びます。開始位置（Mutate）、パン（Spread）、
+  ピッチのランダム幅、逆再生の確率もノートごとに変わります。
 - **キー量子化**: 指定したキーとスケール（メジャー、マイナー、メジャー／
   マイナーペンタトニック、ドリアン、リディアン、ミクソリディアン、
-  ハーモニックマイナー）にグレインのピッチを自動で合わせます。
-  ランダムピッチでも調性が崩れません。
+  ハーモニックマイナー）に各ボイスのピッチを自動で合わせます。
   - `Key`: 合わせたいキー
   - `Sample Root`: 元ファイルのルート音（例: Cのピアノ素材ならC）。
     ここが合っていないと量子化の基準がずれます。
   - `Quantise to Key`: オフにすると自由なピッチになります。
-- **MIDI演奏**: MIDIノートを押している間、その音程（中央のC基準で移調、
-  キー／スケール量子化も適用）でグレインが再生されます。GUI下部の鍵盤でも
-  演奏できます。ノートを離した後は `Tail` の時間だけ余韻が続きます。
-  `Drone` をオンにするとMIDIなしで常時再生します。
-- **Sprout**: オンにすると、ノートごとにリバーブ量とステレオの広がりが
-  ランダムに切り替わります。
-- **Auto Phrase**: スケールの音をランダムウォーク（主に順次進行、時々
-  オクターブ跳躍）しながらグレインを重ね、浮遊感のあるフレーズを
-  自動生成します。MIDI演奏に重ねても、Drone単体でも使えます。
-- **プリセット**: `Petal Phrase`（phritz寄り: 疎らで長いグレイン＋長い余韻）、
-  `Cloud Pad`（密な雲）、`Chop`（短いチョップ）。
-- **Color**: ソフトサチュレーションで温かみを足します。
-- **Keep Pitch**: オンにすると移調・ランダムピッチを無効化し、元のピッチの
-  まま再生します（VineのKEEP相当）。
-- **リバーブ**: 内蔵リバーブ（Mix / Size）。
+- **MIDI演奏**: ノートを押すと、その音程（中央のC基準で移調）で
+  サンプルが再生されます。GUI下部の鍵盤でも演奏できます。
+  `Loop` オンで押している間ループし、離すと `Tail` の時間で
+  フェードアウト＋リバーブの余韻が残ります。オフ（ワンショット）では
+  サンプル末尾まで再生し、離すとTailで減衰します。
+- **Sprout**: オンにすると、ノートごとにColor（サチュレーション）と
+  リバーブ量、ステレオの広がりがランダムに切り替わります。
+- **Keep Pitch**: オンにすると移調・ランダムピッチを無効化し、元の
+  ピッチのまま再生します。
+- **プリセット**: `Soft Layers`（3層の柔らかい重なり）、
+  `Chop`（Mutate強めの短いチョップ）、`Dream Pad`
+  （4層ループ＋長いTail）。
 
 ## パラメータ
 
 | パラメータ | 説明 |
 |---|---|
-| Bloom (Density) | 1秒あたりのグレイン数（0.5〜80） |
-| Grain Size | グレインの長さ（10〜2000ms） |
-| Position / Mutate | 再生位置の中心とランダム幅（開始位置のずらし） |
-| Pitch / Pitch Random | 基本ピッチ（半音）とランダム幅 |
-| Size Random | グレイン長のランダム幅（最大で2倍／半分） |
+| Mutate | 開始位置のランダム幅（0で常に先頭から） |
+| Bloom | 1ノートあたりのレイヤー数（1〜4）。各レイヤーが別サンプルを選ぶ |
 | Spread | ステレオ位置のランダム幅 |
-| Reverse | グレインが逆再生になる確率 |
-| Attack / Tail | 雲の立ち上がりと、ノートを離した後の余韻の長さ |
 | Color | ソフトサチュレーション量 |
+| Attack | ボイスの立ち上がり時間 |
+| Tail | 離した後の減衰時間。長いほどリバーブも深くなる |
+| Pitch / Pitch Random | 基本ピッチ（半音）とランダム幅 |
+| Reverse | ボイスが逆再生になる確率 |
 | Gain | 出力ゲイン |
-| Reverb Mix / Size | リバーブ量と広さ |
 
-デフォルトはBotanica寄りの設定です（ペンタトニック量子化 + Auto Phrase +
-Bloom 8 + Grain Size 380ms + Mutate 0.5 + Tail 2.5s + Reverb 0.45）。
+デフォルトは Bloom 2 + Mutate 0.35 + ペンタトニック量子化です。
+複数のワンショットやループをまとめて読み込むほど、組み合わせの
+バリエーションが増えます。
 
 ## ビルド方法
 
@@ -84,8 +79,8 @@ cmake --build build --config Release
 ```
 
 生成物:
-- `build\PetalGrains_artefacts\Release\VST3\Petal Grains.vst3`
-- `build\PetalGrains_artefacts\Release\Standalone\Petal Grains.exe`
+- `build\PetalSketch_artefacts\Release\VST3\Petal Sketch.vst3`
+- `build\PetalSketch_artefacts\Release\Standalone\Petal Sketch.exe`
 
 `.vst3` を `C:\Program Files\Common Files\VST3\` にコピーすると
 Ableton Live などのDAWで使えます。
@@ -108,7 +103,7 @@ VST3とStandaloneを成果物（Artifact）としてアップロードします�
    cd granular-sampler
    git init -b main
    git add .
-   git commit -m "Petal Grains v0.1"
+   git commit -m "Petal Sketch v0.1"
    git remote add origin https://github.com/<ユーザー名>/<リポジトリ名>.git
    git push -u origin main
    ```
@@ -117,9 +112,9 @@ VST3とStandaloneを成果物（Artifact）としてアップロードします�
    **Actions** タブ → 「Build Windows VST3」で進行状況を確認できる。
    手動で再実行したいときは同タブの **Run workflow** からも実行可能。
 4. 完了したら、その実行ページ下部の **Artifacts** から
-   `PetalGrains-Windows` をダウンロードして展開する。中身は
-   `VST3/Petal Grains.vst3` と `Standalone/Petal Grains.exe`。
-5. `Petal Grains.vst3`（フォルダごと）を
+   `PetalSketch-Windows` をダウンロードして展開する。中身は
+   `VST3/Petal Sketch.vst3` と `Standalone/Petal Sketch.exe`。
+5. `Petal Sketch.vst3`（フォルダごと）を
    `C:\Program Files\Common Files\VST3\` にコピーし、DAWで
    プラグインを再スキャンすると使えるようになる。
 
@@ -150,18 +145,17 @@ granular-sampler/
 ├── CMakeLists.txt
 ├── Assets/background.jpg      GUI背景画像（バイナリ埋め込み）
 ├── Source/
-│   ├── PluginProcessor.h/.cpp グラニュラーエンジン＋キー量子化
-│   └── PluginEditor.h/.cpp    GUI（波形表示、グレイン位置ドット）
+│   ├── PluginProcessor.h/.cpp サンプラーエンジン＋キー量子化
+│   └── PluginEditor.h/.cpp    GUI（波形表示、再生開始位置ドット）
 ├── build-windows.bat
 ├── build-linux.sh
 └── .github/workflows/build-windows.yml
 ```
 
-## 既知の制限（v0.1）
+## 既知の制限（v0.2）
 
-- 背景画像は250×250pxのため、拡大表示では少し柔らかく見えます。
-  高解像度版に差し替えればそのまま綺麗になります
-  （`Assets/background.jpg` を置き換えて再ビルド）。
+- 背景画像は2000×2000pxの高解像度版を使用し、GUIはリサイズ可能で
+  HiDPI表示でも綺麗に表示されます。
 - サンプルファイル自体はプロジェクトに埋め込まれません（パスのみ保存）。
   ファイルを移動すると再読み込みが必要になります。
 - ピッチ検出はしないため、`Sample Root` は手動設定です。
