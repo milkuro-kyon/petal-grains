@@ -7,20 +7,21 @@
 #include <mutex>
 
 //==============================================================================
-/** Petal Grains - a granular sampler.
+/** Petal Sketch - a randomised sampler (no granular engine).
 
-    Load a WAV (or AIFF/FLAC/MP3) file and it is played back as a cloud of
-    short grains. Grain position, pitch, length and pan are randomised, with
-    the amount of randomisation controlled per-parameter. Grain pitch can be
-    quantised to a chosen key / scale so random pitches always land on notes
-    that belong to the key.
+    Load several WAV (or AIFF/FLAC/MP3) files into a pool. Every MIDI note
+    triggers a small stack of voices ("Bloom" layers); each layer picks a
+    random sample from the pool, starts at a randomised point ("Mutate"),
+    is panned at random ("Spread") and can be pitch-quantised to a chosen
+    key / scale, so the same MIDI pattern sounds different every pass
+    while staying in key. In the spirit of Dowfi's "Vine".
 */
-class PetalGrainsProcessor final : public juce::AudioProcessor,
+class PetalSketchProcessor final : public juce::AudioProcessor,
                                    public juce::ChangeBroadcaster
 {
 public:
-    PetalGrainsProcessor();
-    ~PetalGrainsProcessor() override;
+    PetalSketchProcessor();
+    ~PetalSketchProcessor() override;
 
     //==========================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -36,7 +37,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 2.0; }
+    double getTailLengthSeconds() const override { return 5.0; }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -56,11 +57,11 @@ public:
     juce::String getLoadedFileName() const { return loadedFileName; }
     bool hasSample() const { return sampleLoaded.load(); }
 
-    /** Down-sampled min/max peaks for the waveform display (message thread). */
+    /** Down-sampled peaks of the most recently added sample (message thread). */
     void getWaveformPeaks (std::vector<float>& peaks, int numPeaks) const;
 
-    /** Recent grain start positions (0..1) for the GUI. */
-    std::vector<float> getRecentGrainPositions() const;
+    /** Recent voice start positions (0..1) for the GUI dots. */
+    std::vector<float> getRecentTriggerPositions() const;
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -71,24 +72,31 @@ public:
     static const juce::StringArray& getKeyNames();
 
 private:
-    struct Grain
+    struct Voice
     {
         bool   active = false;
+        bool   releasing = false;
+        bool   loop = false;
+        bool   reverse = false;
+        int    note = -1;
+        int    sampleIndex = 0;
         double position = 0.0;     // in source samples
         double increment = 1.0;    // source samples per output sample (signed)
-        int    length = 0;         // in output samples
-        int    age = 0;
         float  gainL = 0.0f;
         float  gainR = 0.0f;
-        int    sampleIndex = 0;
+        float  velocity = 0.9f;
+        float  envGain = 0.0f;     // attack ramp 0..1
+        float  releaseGain = 1.0f; // release ramp 1..0
+        float  colorAmount = 0.0f; // per-voice saturation (Sprout)
     };
 
-    void spawnGrain (float midiTransposeSemitones, float velocity);
+    void noteOn (int note, float velocity);
+    void noteOff (int note);
     float quantisePitch (float semitoneShift) const;
     float readSample (int sampleIndex, int channel, double position) const;
 
-    // Sample pool (Vine-style: each grain picks a random sample from the
-    // pool). Guarded by sampleMutex; the audio thread only try-locks.
+    // Sample pool: every layer of every note picks a random sample from
+    // here. Guarded by sampleMutex; the audio thread only try-locks.
     struct PoolSample
     {
         juce::AudioBuffer<float> buffer;
@@ -104,32 +112,20 @@ private:
 
     juce::AudioFormatManager formatManager;
 
-    static constexpr int maxGrains = 160;
-    std::array<Grain, maxGrains> grains;
-    double samplesUntilNextGrain = 0.0;
+    static constexpr int maxVoices = 64;
+    std::array<Voice, maxVoices> voices;
     juce::Random random;
-
-    // Held MIDI notes: note number -> velocity. Empty = use the Play switch.
-    std::array<float, 128> heldNotes {};
-    int numHeldNotes = 0;
 
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbParams;
 
-    // Ring buffer of recent grain positions for display.
+    // Ring buffer of recent trigger start positions for display.
     static constexpr int numRecentPositions = 64;
     std::array<std::atomic<float>, numRecentPositions> recentPositions;
     std::atomic<int> recentPositionIndex { 0 };
 
     double currentSampleRate = 44100.0;
-    double tailSamplesRemaining = 0.0;
-    float lastTranspose = 0.0f;
-    float lastVelocity = 0.9f;
-    float envelopeGain = 0.0f;
     std::atomic<float> sproutReverbOffset { 0.0f };
-    std::atomic<float> sproutPanScale { 1.0f };
-    int phraseDegree = 0;      // random-walk position in the scale (Auto Phrase)
-    int phraseOctave = 0;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PetalGrainsProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PetalSketchProcessor)
 };
