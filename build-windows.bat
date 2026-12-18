@@ -1,5 +1,5 @@
 @echo off
-rem Build Petal Grains (VST3 + Standalone) for Windows x64.
+rem Build Petal Sketch (VST3 + Standalone) for Windows x64.
 rem Requires: Visual Studio 2022 (Desktop development with C++) and CMake.
 setlocal
 cd /d %~dp0
@@ -12,8 +12,8 @@ if errorlevel 1 goto :fail
 
 echo.
 echo Build finished:
-echo   build\PetalGrains_artefacts\Release\VST3\Petal Grains.vst3
-echo   build\PetalGrains_artefacts\Release\Standalone\Petal Grains.exe
+echo   build\PetalSketch_artefacts\Release\VST3\Petal Sketch.vst3
+echo   build\PetalSketch_artefacts\Release\Standalone\Petal Sketch.exe
 echo.
 echo Copy the .vst3 folder to C:\Program Files\Common Files\VST3\ to use it in your DAW.
 goto :end
