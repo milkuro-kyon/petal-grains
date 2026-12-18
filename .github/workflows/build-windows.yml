@@ -27,18 +27,18 @@ jobs:
       - name: Verify artefacts
         shell: pwsh
         run: |
-          $vst3 = "build/PetalGrains_artefacts/Release/VST3/Petal Grains.vst3"
-          $exe  = "build/PetalGrains_artefacts/Release/Standalone/Petal Grains.exe"
+          $vst3 = "build/PetalSketch_artefacts/Release/VST3/Petal Sketch.vst3"
+          $exe  = "build/PetalSketch_artefacts/Release/Standalone/Petal Sketch.exe"
           if (-not (Test-Path $vst3)) { throw "VST3 not found: $vst3" }
           if (-not (Test-Path $exe))  { throw "Standalone not found: $exe" }
-          Get-ChildItem -Recurse build/PetalGrains_artefacts/Release |
+          Get-ChildItem -Recurse build/PetalSketch_artefacts/Release |
             Select-Object FullName
 
       - name: Upload VST3 and Standalone
         uses: actions/upload-artifact@v4
         with:
-          name: PetalGrains-Windows
+          name: PetalSketch-Windows
           if-no-files-found: error
           path: |
-            build/PetalGrains_artefacts/Release/VST3/
-            build/PetalGrains_artefacts/Release/Standalone/
+            build/PetalSketch_artefacts/Release/VST3/
+            build/PetalSketch_artefacts/Release/Standalone/
