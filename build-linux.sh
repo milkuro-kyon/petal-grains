@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Petal Grains (VST3 + Standalone) on Linux.
+# Build Petal Sketch (VST3 + Standalone) on Linux.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -8,5 +8,5 @@ cmake --build build -j"$(nproc)"
 
 echo
 echo "Build finished:"
-echo "  build/PetalGrains_artefacts/Release/VST3/Petal Grains.vst3"
-echo "  build/PetalGrains_artefacts/Release/Standalone/Petal Grains"
+echo "  build/PetalSketch_artefacts/Release/VST3/Petal Sketch.vst3"
+echo "  build/PetalSketch_artefacts/Release/Standalone/Petal Sketch"
