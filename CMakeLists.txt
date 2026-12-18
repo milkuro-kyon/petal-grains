@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(PetalGrains VERSION 0.1.0 LANGUAGES C CXX)
+project(PetalSketch VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,13 +14,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
-juce_add_plugin(PetalGrains
+juce_add_plugin(PetalSketch
     COMPANY_NAME            "Milkuro"
-    BUNDLE_ID               "com.milkuro.petalgrains"
+    BUNDLE_ID               "com.milkuro.petalsketch"
     PLUGIN_MANUFACTURER_CODE Mlkr
-    PLUGIN_CODE             PtGr
+    PLUGIN_CODE             PtSk
     FORMATS                 VST3 Standalone
-    PRODUCT_NAME            "Petal Grains"
+    PRODUCT_NAME            "Petal Sketch"
     IS_SYNTH                TRUE
     NEEDS_MIDI_INPUT        TRUE
     NEEDS_MIDI_OUTPUT       FALSE
@@ -30,24 +30,24 @@ juce_add_plugin(PetalGrains
     VST3_CATEGORIES         Instrument Sampler
 )
 
-juce_add_binary_data(PetalGrainsAssets SOURCES
+juce_add_binary_data(PetalSketchAssets SOURCES
     Assets/background.jpg
 )
 
-target_sources(PetalGrains PRIVATE
+target_sources(PetalSketch PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
 )
 
-target_compile_definitions(PetalGrains PUBLIC
+target_compile_definitions(PetalSketch PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
 )
 
-target_link_libraries(PetalGrains PRIVATE
-    PetalGrainsAssets
+target_link_libraries(PetalSketch PRIVATE
+    PetalSketchAssets
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_gui_basics
