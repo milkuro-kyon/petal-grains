@@ -11,7 +11,7 @@ namespace
 }
 
 // Kawaii look: pastel colours, big rounded shapes, bubbly knobs.
-struct PetalGrainsEditor::KawaiiLookAndFeel final : public juce::LookAndFeel_V4
+struct PetalSketchEditor::KawaiiLookAndFeel final : public juce::LookAndFeel_V4
 {
     KawaiiLookAndFeel()
     {
@@ -120,7 +120,7 @@ struct PetalGrainsEditor::KawaiiLookAndFeel final : public juce::LookAndFeel_V4
     }
 };
 
-void PetalGrainsEditor::Knob::setup (PetalGrainsProcessor& processor,
+void PetalSketchEditor::Knob::setup (PetalSketchProcessor& processor,
                                      const juce::String& paramId,
                                      const juce::String& text,
                                      juce::Component& parent)
@@ -145,7 +145,7 @@ void PetalGrainsEditor::Knob::setup (PetalGrainsProcessor& processor,
 }
 
 //==============================================================================
-PetalGrainsEditor::PetalGrainsEditor (PetalGrainsProcessor& p)
+PetalSketchEditor::PetalSketchEditor (PetalSketchProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
       keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
 {
@@ -159,11 +159,6 @@ PetalGrainsEditor::PetalGrainsEditor (PetalGrainsProcessor& p)
     loadButton.onClick = [this] { openFileChooser(); };
     addAndMakeVisible (clearButton);
     clearButton.onClick = [this] { processor.clearSamples(); };
-
-    addAndMakeVisible (playButton);
-    playButton.setColour (juce::ToggleButton::textColourId, ink);
-    playAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.apvts, "play", playButton);
 
     fileLabel.setColour (juce::Label::textColourId, ink);
     fileLabel.setFont (juce::FontOptions (13.0f, juce::Font::italic));
@@ -182,18 +177,18 @@ PetalGrainsEditor::PetalGrainsEditor (PetalGrainsProcessor& p)
     };
 
     rootKeyAttachment    = setupCombo (rootKeyBox,    rootKeyLabel,
-                                       PetalGrainsProcessor::getKeyNames(), "rootKey");
+                                       PetalSketchProcessor::getKeyNames(), "rootKey");
     sourceRootAttachment = setupCombo (sourceRootBox, sourceRootLabel,
-                                       PetalGrainsProcessor::getKeyNames(), "sourceRoot");
+                                       PetalSketchProcessor::getKeyNames(), "sourceRoot");
     scaleAttachment      = setupCombo (scaleBox,      scaleLabel,
-                                       PetalGrainsProcessor::getScaleNames(), "scale");
+                                       PetalSketchProcessor::getScaleNames(), "scale");
 
     addAndMakeVisible (quantizeButton);
     quantizeButton.setColour (juce::ToggleButton::textColourId, ink);
     quantizeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         processor.apvts, "quantize", quantizeButton);
 
-    for (auto* button : { &sproutButton, &keepPitchButton, &phraseButton })
+    for (auto* button : { &sproutButton, &keepPitchButton, &loopButton })
     {
         addAndMakeVisible (*button);
         button->setColour (juce::ToggleButton::textColourId, ink);
@@ -202,48 +197,39 @@ PetalGrainsEditor::PetalGrainsEditor (PetalGrainsProcessor& p)
         processor.apvts, "sprout", sproutButton);
     keepPitchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         processor.apvts, "keepPitch", keepPitchButton);
-    phraseAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.apvts, "phrase", phraseButton);
+    loopAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        processor.apvts, "loop", loopButton);
 
-    // Presets. "Petal Phrase" is the phritz-leaning one: sparse, long,
-    // overlapping grains walking the pentatonic scale with a long tail.
-    addAndMakeVisible (presetPhraseButton);
-    addAndMakeVisible (presetCloudButton);
+    // Presets. Each note layers random samples from the pool.
+    addAndMakeVisible (presetLayersButton);
     addAndMakeVisible (presetChopButton);
-    presetPhraseButton.onClick = [this] { applyPreset ({
-        { "density", 6.0f }, { "grainSize", 520.0f }, { "posRandom", 0.55f },
-        { "pitchRandom", 7.0f }, { "sizeRandom", 0.55f }, { "panRandom", 0.9f },
-        { "reverseProb", 0.2f }, { "attack", 0.4f }, { "tail", 3.0f },
-        { "color", 0.2f }, { "reverbMix", 0.5f }, { "reverbSize", 0.75f },
-        { "phrase", 1.0f }, { "quantize", 1.0f } }); };
-    presetCloudButton.onClick = [this] { applyPreset ({
-        { "density", 22.0f }, { "grainSize", 900.0f }, { "posRandom", 0.8f },
-        { "pitchRandom", 12.0f }, { "sizeRandom", 0.7f }, { "panRandom", 1.0f },
-        { "reverseProb", 0.35f }, { "attack", 1.2f }, { "tail", 4.0f },
-        { "color", 0.3f }, { "reverbMix", 0.65f }, { "reverbSize", 0.9f },
-        { "phrase", 1.0f }, { "quantize", 1.0f } }); };
+    addAndMakeVisible (presetDreamButton);
+    presetLayersButton.onClick = [this] { applyPreset ({
+        { "mutate", 0.3f }, { "bloom", 3.0f }, { "spread", 0.8f },
+        { "color", 0.15f }, { "attack", 0.05f }, { "tail", 1.5f },
+        { "pitchRandom", 0.0f }, { "reverseProb", 0.0f },
+        { "loop", 0.0f }, { "quantize", 1.0f } }); };
     presetChopButton.onClick = [this] { applyPreset ({
-        { "density", 3.0f }, { "grainSize", 140.0f }, { "posRandom", 0.9f },
-        { "pitchRandom", 5.0f }, { "sizeRandom", 0.3f }, { "panRandom", 0.5f },
-        { "reverseProb", 0.1f }, { "attack", 0.01f }, { "tail", 0.6f },
-        { "color", 0.35f }, { "reverbMix", 0.2f }, { "reverbSize", 0.4f },
-        { "phrase", 0.0f }, { "quantize", 1.0f } }); };
+        { "mutate", 0.9f }, { "bloom", 1.0f }, { "spread", 0.5f },
+        { "color", 0.3f }, { "attack", 0.001f }, { "tail", 0.25f },
+        { "pitchRandom", 5.0f }, { "reverseProb", 0.15f },
+        { "loop", 0.0f }, { "quantize", 1.0f } }); };
+    presetDreamButton.onClick = [this] { applyPreset ({
+        { "mutate", 0.5f }, { "bloom", 4.0f }, { "spread", 1.0f },
+        { "color", 0.25f }, { "attack", 0.6f }, { "tail", 4.0f },
+        { "pitchRandom", 7.0f }, { "reverseProb", 0.3f },
+        { "loop", 1.0f }, { "quantize", 1.0f } }); };
 
-    densityKnob.setup    (processor, "density",     "Bloom (Density)",      *this);
-    grainSizeKnob.setup  (processor, "grainSize",   "Grain Size",   *this);
-    positionKnob.setup   (processor, "position",    "Position",     *this);
-    posRandomKnob.setup  (processor, "posRandom",   "Mutate (Pos Rnd)",   *this);
+    mutateKnob.setup     (processor, "mutate",      "Mutate",       *this);
+    bloomKnob.setup      (processor, "bloom",       "Bloom (Layers)", *this);
+    spreadKnob.setup     (processor, "spread",      "Spread",       *this);
+    colorKnob.setup      (processor, "color",       "Color",        *this);
+    tailKnob.setup       (processor, "tail",        "Tail",         *this);
+    attackKnob.setup     (processor, "attack",      "Attack",       *this);
     pitchKnob.setup      (processor, "pitch",       "Pitch",        *this);
     pitchRandomKnob.setup(processor, "pitchRandom", "Pitch Random", *this);
-    sizeRandomKnob.setup (processor, "sizeRandom",  "Size Random",  *this);
-    panRandomKnob.setup  (processor, "panRandom",   "Spread (Pan Rnd)",   *this);
     reverseKnob.setup    (processor, "reverseProb", "Reverse",      *this);
     gainKnob.setup       (processor, "gain",        "Gain",         *this);
-    reverbMixKnob.setup  (processor, "reverbMix",   "Reverb Mix",   *this);
-    reverbSizeKnob.setup (processor, "reverbSize",  "Reverb Size",  *this);
-    attackKnob.setup     (processor, "attack",      "Attack",       *this);
-    tailKnob.setup       (processor, "tail",        "Tail",         *this);
-    colorKnob.setup      (processor, "color",       "Color",        *this);
 
     keyboard.setAvailableRange (36, 96);
     keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId,
@@ -254,17 +240,19 @@ PetalGrainsEditor::PetalGrainsEditor (PetalGrainsProcessor& p)
     processor.addChangeListener (this);
     changeListenerCallback (&processor);
 
+    setResizable (true, true);
+    setResizeLimits (760, 560, 1840, 1360);
     setSize (920, 680);
-    startTimerHz (20); // grain position dots
+    startTimerHz (20); // trigger position dots
 }
 
-PetalGrainsEditor::~PetalGrainsEditor()
+PetalSketchEditor::~PetalSketchEditor()
 {
     setLookAndFeel (nullptr);
     processor.removeChangeListener (this);
 }
 
-void PetalGrainsEditor::applyPreset (
+void PetalSketchEditor::applyPreset (
     const std::vector<std::pair<const char*, float>>& values)
 {
     for (const auto& [id, value] : values)
@@ -274,7 +262,7 @@ void PetalGrainsEditor::applyPreset (
 }
 
 //==============================================================================
-void PetalGrainsEditor::openFileChooser()
+void PetalSketchEditor::openFileChooser()
 {
     fileChooser = std::make_unique<juce::FileChooser> (
         "Select an audio file", juce::File{},
@@ -291,7 +279,7 @@ void PetalGrainsEditor::openFileChooser()
         });
 }
 
-bool PetalGrainsEditor::isInterestedInFileDrag (const juce::StringArray& files)
+bool PetalSketchEditor::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (const auto& f : files)
         if (f.endsWithIgnoreCase (".wav") || f.endsWithIgnoreCase (".aif")
@@ -301,44 +289,48 @@ bool PetalGrainsEditor::isInterestedInFileDrag (const juce::StringArray& files)
     return false;
 }
 
-void PetalGrainsEditor::filesDropped (const juce::StringArray& files, int, int)
+void PetalSketchEditor::filesDropped (const juce::StringArray& files, int, int)
 {
     for (const auto& f : files)
         processor.loadFile (juce::File (f));
 }
 
-void PetalGrainsEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+void PetalSketchEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     fileLabel.setText (processor.hasSample()
                            ? processor.getLoadedFileName()
-                           : "Drop WAV files here (multiple OK - each grain picks one at random)",
+                           : "Drop WAV files here (multiple OK - each note layers random picks)",
                        juce::dontSendNotification);
-    processor.getWaveformPeaks (waveformPeaks, 460);
+    processor.getWaveformPeaks (waveformPeaks, 920);
     repaint();
 }
 
-void PetalGrainsEditor::timerCallback()
+void PetalSketchEditor::timerCallback()
 {
     if (! waveformArea.isEmpty())
         repaint (waveformArea);
 }
 
 //==============================================================================
-void PetalGrainsEditor::paint (juce::Graphics& g)
+void PetalSketchEditor::paint (juce::Graphics& g)
 {
     // Background image (bubbles / clouds), cover-fitted, softened with a
     // pale overlay so controls stay readable.
     if (backgroundImage.isValid())
     {
+        // Draw the pre-scaled (window x2) copy so HiDPI / Retina displays
+        // stay crisp without resampling the full image on every repaint.
+        const auto& image = scaledBackground.isValid() ? scaledBackground
+                                                       : backgroundImage;
         const auto bounds = getLocalBounds().toFloat();
-        const float scale = juce::jmax (bounds.getWidth()  / (float) backgroundImage.getWidth(),
-                                        bounds.getHeight() / (float) backgroundImage.getHeight());
-        const float w = (float) backgroundImage.getWidth() * scale;
-        const float h = (float) backgroundImage.getHeight() * scale;
+        const float scale = juce::jmax (bounds.getWidth()  / (float) image.getWidth(),
+                                        bounds.getHeight() / (float) image.getHeight());
+        const float w = (float) image.getWidth() * scale;
+        const float h = (float) image.getHeight() * scale;
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImage (backgroundImage,
+        g.drawImage (image,
                      (bounds.getWidth() - w) * 0.5f, (bounds.getHeight() - h) * 0.5f, w, h,
-                     0, 0, backgroundImage.getWidth(), backgroundImage.getHeight());
+                     0, 0, image.getWidth(), image.getHeight());
     }
     else
     {
@@ -348,9 +340,9 @@ void PetalGrainsEditor::paint (juce::Graphics& g)
 
     g.setColour (ink);
     g.setFont (juce::FontOptions (30.0f, juce::Font::bold));
-    g.drawText ("Petal Grains", 24, 14, 400, 38, juce::Justification::centredLeft);
+    g.drawText ("Petal Sketch", 24, 14, 400, 38, juce::Justification::centredLeft);
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("randomised granular sampler - play it from MIDI, quantised to your key",
+    g.drawText ("randomised sampler - every note layers random samples, quantised to your key",
                 24, 50, 520, 18, juce::Justification::centredLeft);
 
     // Waveform panel.
@@ -373,9 +365,9 @@ void PetalGrainsEditor::paint (juce::Graphics& g)
             g.drawLine (x, midY - h, x, midY + h, juce::jmax (1.0f, step * 0.7f));
         }
 
-        // Recent grain positions as dots.
+        // Recent trigger start positions as dots.
         g.setColour (accent.withAlpha (0.95f));
-        for (float pos : processor.getRecentGrainPositions())
+        for (float pos : processor.getRecentTriggerPositions())
         {
             const float x = panel.getX() + pos * panel.getWidth();
             g.fillEllipse (x - 4.5f, panel.getY() + 9.0f, 9.0f, 9.0f);
@@ -393,8 +385,27 @@ void PetalGrainsEditor::paint (juce::Graphics& g)
     }
 }
 
-void PetalGrainsEditor::resized()
+void PetalSketchEditor::updateScaledBackground()
 {
+    if (! backgroundImage.isValid() || getWidth() <= 0 || getHeight() <= 0)
+        return;
+    // Cover-fit at twice the window size: sharp on HiDPI, cheap to draw.
+    const int targetW = getWidth() * 2;
+    const int targetH = getHeight() * 2;
+    const float scale = juce::jmax ((float) targetW / (float) backgroundImage.getWidth(),
+                                    (float) targetH / (float) backgroundImage.getHeight());
+    const int w = juce::roundToInt ((float) backgroundImage.getWidth() * scale);
+    const int h = juce::roundToInt ((float) backgroundImage.getHeight() * scale);
+    if (scaledBackground.isValid() && scaledBackground.getWidth() == w
+        && scaledBackground.getHeight() == h)
+        return;
+    scaledBackground = backgroundImage.rescaled (w, h,
+                                                 juce::Graphics::highResamplingQuality);
+}
+
+void PetalSketchEditor::resized()
+{
+    updateScaledBackground();
     auto area = getLocalBounds().reduced (20);
     area.removeFromTop (62); // title
 
@@ -403,13 +414,11 @@ void PetalGrainsEditor::resized()
     topRow.removeFromLeft (8);
     clearButton.setBounds (topRow.removeFromLeft (70));
     topRow.removeFromLeft (12);
-    playButton.setBounds (topRow.removeFromLeft (95));
-    topRow.removeFromLeft (10);
-    presetPhraseButton.setBounds (topRow.removeFromLeft (118));
-    topRow.removeFromLeft (6);
-    presetCloudButton.setBounds (topRow.removeFromLeft (104));
+    presetLayersButton.setBounds (topRow.removeFromLeft (112));
     topRow.removeFromLeft (6);
     presetChopButton.setBounds (topRow.removeFromLeft (76));
+    topRow.removeFromLeft (6);
+    presetDreamButton.setBounds (topRow.removeFromLeft (108));
     topRow.removeFromLeft (10);
     fileLabel.setBounds (topRow);
 
@@ -431,23 +440,21 @@ void PetalGrainsEditor::resized()
     quantizeButton.setBounds (keyRow.removeFromLeft (160).withTrimmedTop (20));
     sproutButton.setBounds (keyRow.removeFromLeft (90).withTrimmedTop (20));
     keepPitchButton.setBounds (keyRow.removeFromLeft (110).withTrimmedTop (20));
-    phraseButton.setBounds (keyRow.removeFromLeft (140).withTrimmedTop (20));
+    loopButton.setBounds (keyRow.removeFromLeft (90).withTrimmedTop (20));
 
     area.removeFromTop (10);
     auto keyboardArea = area.removeFromBottom (76);
     keyboard.setBounds (keyboardArea);
     area.removeFromBottom (8);
 
-    Knob* knobs[] = { &densityKnob, &grainSizeKnob, &positionKnob, &posRandomKnob,
-                      &pitchKnob, &pitchRandomKnob, &sizeRandomKnob, &panRandomKnob,
-                      &reverseKnob, &attackKnob, &tailKnob, &colorKnob,
-                      &gainKnob, &reverbMixKnob, &reverbSizeKnob };
-    const int columns = 8;
+    Knob* knobs[] = { &mutateKnob, &bloomKnob, &spreadKnob, &colorKnob, &tailKnob,
+                      &attackKnob, &pitchKnob, &pitchRandomKnob, &reverseKnob, &gainKnob };
+    const int columns = 5;
     const int rows = 2;
     const int cellW = area.getWidth() / columns;
     const int cellH = area.getHeight() / rows;
 
-    for (int i = 0; i < 15; ++i)
+    for (int i = 0; i < 10; ++i)
     {
         auto cell = juce::Rectangle<int> (area.getX() + (i % columns) * cellW,
                                           area.getY() + (i / columns) * cellH,
